@@ -42,3 +42,18 @@ sudo systemctl enable --now barre-led
 
 Passer à 4 panneaux : `Environment=BARRE_CHAINE=4` dans le service, puis
 `sudo systemctl daemon-reload && sudo systemctl restart barre-led`.
+
+## Scintillement
+
+Réglages par variables d'environnement dans le service (`sudo systemctl edit --full barre-led`) :
+
+| Variable | Défaut | Effet |
+|---|---|---|
+| `BARRE_PWM_BITS` | 11 | 7–8 : rafraîchissement 3 à 8× plus rapide (un peu moins de nuances) |
+| `BARRE_LIMITE_HZ` | 0 | plafonne la fréquence (ex. 200) : rafraîchissement régulier |
+| `BARRE_RALENTI` | 2 | 3–4 si pixels parasites, 1 si l'image reste propre (plus rapide) |
+| `BARRE_PWM_LSB_NS` | 130 | 100 : un peu plus rapide ; plus haut si couleurs sombres bruitées |
+| `BARRE_PWM_DITHER` | 0 | 1–2 : plus rapide, nuances par tramage |
+| `BARRE_AFFICHE_HZ` | 0 | 1 : écrit la fréquence mesurée dans le journal |
+
+Vérifier aussi : `cat /proc/cmdline` doit contenir `isolcpus=3`, et `vcgencmd get_throttled` doit donner `0x0`.

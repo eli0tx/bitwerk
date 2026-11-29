@@ -8,6 +8,10 @@ Wants=network-online.target
 ExecStart=/usr/bin/python3 /home/UTILISATEUR/barre-led/barre.py
 Environment=BARRE_CHAINE=2
 Environment=BARRE_PARALLELE=1
+# Anti-scintillement (décommenter / ajuster, puis daemon-reload + restart)
+#Environment=BARRE_PWM_BITS=8
+#Environment=BARRE_LIMITE_HZ=200
+#Environment=BARRE_RALENTI=3
 Restart=always
 RestartSec=3
 User=root

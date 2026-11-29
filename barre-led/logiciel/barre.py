@@ -37,6 +37,13 @@ CHAINE = int(os.environ.get("BARRE_CHAINE", 2))        # panneaux par chaîne (4
 PARALLELE = int(os.environ.get("BARRE_PARALLELE", 1))  # chaînes en parallèle (ports de la carte)
 MAPPING = os.environ.get("BARRE_MAPPING", "regular")   # carte Adafruit Triple Active3
 RALENTI_GPIO = int(os.environ.get("BARRE_RALENTI", 2))
+# Anti-scintillement (voir README) : moins de bits PWM = rafraîchissement plus rapide ;
+# une fréquence plafonnée = rafraîchissement régulier (le Wi-Fi ou Python ne le font plus varier).
+PWM_BITS = int(os.environ.get("BARRE_PWM_BITS", 11))           # 1–11 (11 = défaut de la bibliothèque)
+PWM_LSB_NS = int(os.environ.get("BARRE_PWM_LSB_NS", 130))      # 50–3000 ns
+PWM_DITHER = int(os.environ.get("BARRE_PWM_DITHER", 0))        # 0–2
+LIMITE_HZ = int(os.environ.get("BARRE_LIMITE_HZ", 0))          # 0 = pas de plafond
+AFFICHE_HZ = os.environ.get("BARRE_AFFICHE_HZ", "0") == "1"    # affiche la fréquence dans le journal
 PORT = int(os.environ.get("BARRE_PORT", 80))
 
 ICI = os.path.dirname(os.path.abspath(__file__))
@@ -331,6 +338,11 @@ def boucle_affichage():
     o.chain_length, o.parallel = CHAINE, PARALLELE
     o.hardware_mapping = MAPPING
     o.gpio_slowdown = RALENTI_GPIO
+    o.pwm_bits = PWM_BITS
+    o.pwm_lsb_nanoseconds = PWM_LSB_NS
+    o.pwm_dither_bits = PWM_DITHER
+    o.limit_refresh_rate_hz = LIMITE_HZ
+    o.show_refresh_rate = AFFICHE_HZ
     o.drop_privileges = False           # garde les droits pour écrire etat.json et les médias
     matrice = RGBMatrix(options=o)
     toile = matrice.CreateFrameCanvas()
