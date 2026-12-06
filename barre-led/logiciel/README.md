@@ -23,8 +23,8 @@ cd ~/rpi-rgb-led-matrix
 sudo pip3 install . --break-system-packages
 cd ~ && sudo python3 -c "import rgbmatrix; print('OK')"
 
-# 1 bis. ffmpeg, pour les GIF et les vidéos
-sudo apt install -y ffmpeg
+# 1 bis. ffmpeg (GIF et vidéos), dnsmasq-base et iw (mode configuration Wi-Fi)
+sudo apt install -y ffmpeg dnsmasq-base iw
 
 # 2. Copier ce dossier sur le Pi (depuis le Mac) :
 #    scp -r logiciel UTILISATEUR@NOM_DU_PI.local:~/barre-led
@@ -57,3 +57,21 @@ Réglages par variables d'environnement dans le service (`sudo systemctl edit --
 | `BARRE_AFFICHE_HZ` | 0 | 1 : écrit la fréquence mesurée dans le journal |
 
 Vérifier aussi : `cat /proc/cmdline` doit contenir `isolcpus=3`, et `vcgencmd get_throttled` doit donner `0x0`.
+
+## Wi-Fi (configuration depuis un téléphone)
+
+`wifi.py` (importé par `barre.py`) gère le Wi-Fi par NetworkManager :
+
+- **Mode configuration** : si aucun Wi-Fi connu n'est joignable 60 s après le démarrage, la barre
+  crée son propre réseau ouvert **« BarreLED-XXXX »** et le fait défiler sur les panneaux. On s'y
+  connecte avec un téléphone : la page s'ouvre toute seule (portail captif), sinon ouvrir
+  `http://10.42.0.1`. On choisit son Wi-Fi, on tape le mot de passe, la barre s'y connecte et
+  affiche sa nouvelle adresse. Mauvais mot de passe → message d'erreur et retour au mode configuration.
+- Toutes les 3 min, si personne n'est connecté au réseau de configuration, la barre réessaie les
+  réseaux connus (box qui redémarre après une coupure de courant).
+- **Onglet Wi-Fi** de la télécommande : réseau actuel, recherche, connexion, enregistrement d'un
+  réseau pas à portée (« Se connecter maintenant » décoché), oubli d'un réseau, passage manuel en
+  mode configuration.
+
+Variables : `BARRE_WIFI=0` (désactive), `BARRE_WIFI_DELAI` (60 s), `BARRE_WIFI_RETOUR` (180 s),
+`BARRE_WIFI_IF` (wlan0). Le Wi-Fi du Pi Zero 2 W est en 2,4 GHz uniquement.

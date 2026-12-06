@@ -17,7 +17,7 @@ h1{font-size:26px;margin:4px 0 14px;display:flex;align-items:center;justify-cont
 .carte{background:var(--carte);border:1px solid var(--ligne);border-radius:14px;padding:14px;margin-bottom:14px}
 label,.titre{display:block;color:var(--doux);font-size:14px;margin-bottom:8px}
 .segments{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-.onglets{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#0d0f11;border:1px solid var(--ligne);border-radius:12px;padding:4px;margin-bottom:14px}
+.onglets{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;background:#0d0f11;border:1px solid var(--ligne);border-radius:12px;padding:4px;margin-bottom:14px}
 button{font:inherit;color:var(--texte);background:#25292e;border:1px solid var(--ligne);border-radius:10px;padding:10px 4px;cursor:pointer}
 .onglets button{border:0;background:none;padding:9px 4px;font-weight:600;color:var(--doux)}
 .onglets button.actif{background:#2c3036;color:var(--texte)}
@@ -52,6 +52,18 @@ select{width:100%;font:inherit;color:var(--texte);background:#0d0f11;border:1px 
 .media .boutons button{padding:8px 12px;font-size:15px}
 .erreur{color:#ff6b5b}
 #statut{color:var(--doux);font-size:13px;text-align:center;min-height:18px}
+.reseau{display:flex;align-items:center;gap:10px;width:100%;text-align:left;margin-top:6px;padding:10px 12px}
+.reseau.choisi{border-color:var(--accent)}
+.reseau .ssid{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.reseau .force{font-size:13px;color:var(--doux)}
+.enregistre{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--ligne)}
+.enregistre:first-child{border-top:0}
+.enregistre span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.enregistre button{padding:6px 12px;font-size:15px}
+input[type=password]{flex:1;min-width:0;font:inherit;color:var(--texte);background:#0d0f11;border:1px solid var(--ligne);border-radius:10px;padding:10px}
+.case{display:flex;align-items:center;gap:8px;color:var(--texte);font-size:15px;margin-top:12px}
+.note{font-size:13px;color:var(--doux);margin-top:10px}
+.bandeau{background:#3a2a0a;border:1px solid #ff9f0a;color:#ffd08a;border-radius:12px;padding:12px;margin-bottom:14px;font-size:15px}
 .cache{display:none !important}
 </style>
 </head>
@@ -64,6 +76,7 @@ select{width:100%;font:inherit;color:var(--texte);background:#0d0f11;border:1px 
   <div class="onglets">
     <button id="onglet-texte" class="actif">Texte</button>
     <button id="onglet-medias">Médias</button>
+    <button id="onglet-wifi">Wi-Fi</button>
   </div>
 
   <!-- ===================== onglet Texte ===================== -->
@@ -122,6 +135,48 @@ select{width:100%;font:inherit;color:var(--texte);background:#0d0f11;border:1px 
     </div>
   </section>
 
+  <!-- ===================== onglet Wi-Fi ===================== -->
+  <section id="page-wifi" class="cache">
+    <div class="bandeau cache" id="bandeau-config">
+      Mode configuration : choisis ton Wi-Fi ci-dessous et tape son mot de passe.
+      La barre affichera ensuite sa nouvelle adresse sur les panneaux.
+    </div>
+    <div class="carte">
+      <span class="titre">Réseau actuel</span>
+      <div id="wifi-actuel">…</div>
+    </div>
+
+    <div class="carte">
+      <span class="titre">Connecter à un Wi-Fi</span>
+      <button id="wifi-chercher" style="width:100%">Rechercher les réseaux</button>
+      <div id="wifi-liste"></div>
+      <label for="wifi-ssid" class="espace">Nom du réseau</label>
+      <div class="ligne"><input type="text" id="wifi-ssid" maxlength="32" autocomplete="off" autocapitalize="none"></div>
+      <label for="wifi-mdp" class="espace">Mot de passe</label>
+      <div class="ligne">
+        <input type="password" id="wifi-mdp" maxlength="63" autocomplete="off" autocapitalize="none">
+        <button id="wifi-voir" type="button" aria-label="Afficher le mot de passe">👁</button>
+      </div>
+      <label class="case"><input type="checkbox" id="wifi-maintenant" checked> Se connecter maintenant</label>
+      <button class="principal espace" id="wifi-valider" style="width:100%">Connecter</button>
+      <div class="note" id="wifi-note">Le Wi-Fi de la barre ne fonctionne qu'en 2,4 GHz.
+        Décoche « maintenant » pour enregistrer un réseau qui n'est pas à portée (chez un ami par exemple).</div>
+    </div>
+
+    <div class="carte">
+      <span class="titre">Réseaux enregistrés</span>
+      <div id="wifi-enregistres"></div>
+    </div>
+
+    <div class="carte">
+      <span class="titre">Mode configuration</span>
+      <div class="note" style="margin-top:0">La barre crée son propre réseau « <span id="wifi-nom-ap">BarreLED</span> »
+        pour qu'on puisse la configurer depuis un téléphone. Elle y passe toute seule
+        si elle ne trouve aucun Wi-Fi connu.</div>
+      <button class="espace" id="wifi-config" style="width:100%">Passer en mode configuration</button>
+    </div>
+  </section>
+
   <div class="carte">
     <label for="luminosite">Luminosité <span class="valeur" id="v-luminosite"></span></label>
     <input type="range" id="luminosite" min="1" max="100">
@@ -137,17 +192,18 @@ let etat = {};
 let medias = [];
 
 /* ---------- onglets ---------- */
+const ONGLETS = ["texte", "medias", "wifi"];
 function ouvrir(onglet) {
-  const medias = onglet === "medias";
-  $("onglet-texte").classList.toggle("actif", !medias);
-  $("onglet-medias").classList.toggle("actif", medias);
-  $("page-texte").classList.toggle("cache", medias);
-  $("page-medias").classList.toggle("cache", !medias);
+  if (!ONGLETS.includes(onglet)) onglet = "texte";
+  for (const o of ONGLETS) {
+    $("onglet-" + o).classList.toggle("actif", o === onglet);
+    $("page-" + o).classList.toggle("cache", o !== onglet);
+  }
   try { localStorage.setItem("onglet", onglet); } catch (e) {}
-  if (medias) chargerMedias();
+  if (onglet === "medias") chargerMedias();
+  if (onglet === "wifi") chargerWifi();
 }
-$("onglet-texte").addEventListener("click", () => ouvrir("texte"));
-$("onglet-medias").addEventListener("click", () => ouvrir("medias"));
+for (const o of ONGLETS) $("onglet-" + o).addEventListener("click", () => ouvrir(o));
 
 /* ---------- état ---------- */
 function afficher(e) {
@@ -296,6 +352,118 @@ $("televerser").addEventListener("click", () => {
   xhr.send(f);
 });
 
+/* ---------- Wi-Fi ---------- */
+let wifi = {};
+
+function ligneTexte(parent, texte, classe) {
+  const d = document.createElement("div"); d.textContent = texte;
+  if (classe) d.className = classe;
+  parent.appendChild(d);
+}
+
+async function chargerWifi() {
+  try {
+    wifi = await (await fetch("/api/wifi")).json();
+  } catch (e) { statut.textContent = HORS_LIGNE; return; }
+  $("bandeau-config").classList.toggle("cache", !wifi.en_config);
+  $("wifi-nom-ap").textContent = wifi.nom_ap;
+  const actuel = $("wifi-actuel"); actuel.replaceChildren();
+  if (wifi.mode === "client") {
+    ligneTexte(actuel, "Connecté à « " + wifi.ssid + " »");
+    ligneTexte(actuel, "Adresse : http://" + wifi.hote + ".local  ou  http://" + wifi.ip, "note");
+  } else if (wifi.mode === "config") {
+    ligneTexte(actuel, "Mode configuration : réseau « " + wifi.nom_ap + " »");
+    ligneTexte(actuel, "Adresse : http://" + wifi.adresse_ap, "note");
+  } else {
+    ligneTexte(actuel, "Pas de Wi-Fi");
+  }
+  const liste = $("wifi-enregistres"); liste.replaceChildren();
+  if (!wifi.enregistres.length) ligneTexte(liste, "Aucun réseau enregistré.", "note");
+  for (const r of wifi.enregistres) {
+    const d = document.createElement("div"); d.className = "enregistre";
+    const nom = document.createElement("span");
+    nom.textContent = r.ssid + (wifi.mode === "client" && r.ssid === wifi.ssid ? "  · actuel" : "");
+    const b = document.createElement("button"); b.textContent = "Oublier";
+    b.addEventListener("click", async () => {
+      const actuel = wifi.mode === "client" && r.ssid === wifi.ssid;
+      if (!confirm(actuel
+          ? "C'est le réseau actuel : la barre va s'en déconnecter et ne s'y reconnectera plus. Continuer ?"
+          : "Oublier « " + r.ssid + " » ?")) return;
+      await envoyerWifi("oublier", {profil: r.profil});
+      chargerWifi();
+    });
+    d.append(nom, b); liste.appendChild(d);
+  }
+  if (wifi.en_config && !$("wifi-liste").childElementCount) chercherReseaux();
+}
+
+async function envoyerWifi(action, donnees) {
+  try {
+    const r = await fetch("/api/wifi/" + action, {method: "POST", headers: {"Content-Type": "application/json"},
+                                                  body: JSON.stringify(donnees || {})});
+    const rep = await r.json();
+    if (!r.ok) { statut.textContent = rep.erreur || "Erreur"; return null; }
+    statut.textContent = "";
+    return rep;
+  } catch (e) { statut.textContent = HORS_LIGNE; return null; }
+}
+
+async function chercherReseaux() {
+  const bouton = $("wifi-chercher");
+  bouton.disabled = true; bouton.textContent = "Recherche…";
+  try {
+    const reseaux = await (await fetch("/api/wifi/scan")).json();
+    const liste = $("wifi-liste"); liste.replaceChildren();
+    if (!reseaux.length) ligneTexte(liste, "Aucun réseau trouvé (2,4 GHz uniquement).", "note");
+    for (const r of reseaux) {
+      const b = document.createElement("button"); b.className = "reseau"; b.type = "button";
+      const nom = document.createElement("span"); nom.className = "ssid";
+      nom.textContent = (r.securise ? "🔒 " : "") + r.ssid;
+      const force = document.createElement("span"); force.className = "force";
+      force.textContent = r.signal > 66 ? "▂▄▆" : r.signal > 33 ? "▂▄" : "▂";
+      b.append(nom, force);
+      b.addEventListener("click", () => {
+        document.querySelectorAll(".reseau").forEach(x => x.classList.remove("choisi"));
+        b.classList.add("choisi");
+        $("wifi-ssid").value = r.ssid; $("wifi-mdp").value = ""; $("wifi-mdp").focus();
+        $("wifi-maintenant").checked = true;
+      });
+      liste.appendChild(b);
+    }
+  } catch (e) { statut.textContent = HORS_LIGNE; }
+  bouton.disabled = false; bouton.textContent = "Rechercher les réseaux";
+}
+
+$("wifi-chercher").addEventListener("click", chercherReseaux);
+$("wifi-voir").addEventListener("click", () => {
+  const m = $("wifi-mdp"); m.type = m.type === "password" ? "text" : "password";
+});
+$("wifi-valider").addEventListener("click", async () => {
+  const ssid = $("wifi-ssid").value.trim(), mdp = $("wifi-mdp").value;
+  const maintenant = $("wifi-maintenant").checked;
+  if (!ssid) { statut.textContent = "Choisis ou tape le nom du réseau"; return; }
+  if (mdp && (mdp.length < 8 || mdp.length > 63)) { statut.textContent = "Le mot de passe Wi-Fi fait de 8 à 63 caractères"; return; }
+  if (maintenant && !confirm("La barre va se connecter à « " + ssid + " ». Ensuite, connecte ton téléphone " +
+                             "au même Wi-Fi et ouvre l'adresse qui défilera sur les panneaux. Continuer ?")) return;
+  const rep = await envoyerWifi("connecter", {ssid, mot_de_passe: mdp, maintenant});
+  if (!rep) return;
+  $("wifi-mdp").value = "";
+  if (maintenant) {
+    $("page-wifi").querySelectorAll("button, input").forEach(el => el.disabled = true);
+    statut.textContent = "Connexion en cours… Regarde les panneaux : ils affichent la nouvelle adresse " +
+                         "(ou un message d'erreur si le mot de passe est faux).";
+  } else {
+    statut.textContent = "« " + ssid + " » enregistré : la barre s'y connectera dès qu'il sera à portée.";
+    chargerWifi();
+  }
+});
+$("wifi-config").addEventListener("click", async () => {
+  if (!confirm("La barre va quitter le Wi-Fi actuel et créer le réseau « " + (wifi.nom_ap || "BarreLED") +
+               " ». Connecte ensuite ton téléphone à ce réseau. Continuer ?")) return;
+  if (await envoyerWifi("config")) statut.textContent = "Connecte ton téléphone au réseau « " +
+    (wifi.nom_ap || "BarreLED") + " », puis ouvre http://10.42.0.1";
+});
+
 /* ---------- démarrage ---------- */
 async function chargerEtat() {
   try { afficher(await (await fetch("/api/etat")).json()); statut.textContent = ""; }
@@ -313,6 +481,10 @@ async function chargerEtat() {
   await chargerEtat();
   let onglet = "texte";
   try { onglet = localStorage.getItem("onglet") || "texte"; } catch (e) {}
+  try {                                          // en mode configuration : onglet Wi-Fi d'office
+    const w = await (await fetch("/api/wifi")).json();
+    if (w.en_config) onglet = "wifi";
+  } catch (e) {}
   ouvrir(onglet);
   chargerMedias();
 })();

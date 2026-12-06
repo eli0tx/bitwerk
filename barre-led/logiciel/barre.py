@@ -32,6 +32,8 @@ from urllib.parse import parse_qs, urlparse
 from PIL import Image, ImageOps, UnidentifiedImageError
 from rgbmatrix import RGBMatrix, RGBMatrixOptions, graphics
 
+import wifi
+
 # ---------------------------------------------------------------- réglages
 CHAINE = int(os.environ.get("BARRE_CHAINE", 2))        # panneaux par chaîne (4 plus tard)
 PARALLELE = int(os.environ.get("BARRE_PARALLELE", 1))  # chaînes en parallèle (ports de la carte)
@@ -135,6 +137,18 @@ etat = dict(ETAT_DEFAUT)
 version = 0                 # incrémentée à chaque changement (relance le défilement / le média)
 taille_toile = None         # (largeur, hauteur), connue une fois la matrice initialisée
 toile_prete = threading.Event()
+annonce = None              # message système prioritaire (Wi-Fi) : {texte, couleur, fin}
+version_annonce = 0
+
+
+def annoncer(texte, couleur="#ffffff", duree=None):
+    """Affiche un message système en défilement, par-dessus tout le reste
+    (duree en secondes ; None = jusqu'au prochain message ; texte vide = effacer)."""
+    global annonce, version_annonce
+    with verrou:
+        annonce = {"texte": texte, "couleur": couleur,
+                   "fin": None if duree is None else time.monotonic() + duree} if texte else None
+        version_annonce += 1
 
 
 def charger_etat():
@@ -332,7 +346,7 @@ class Lecteur:
 
 
 def boucle_affichage():
-    global taille_toile
+    global taille_toile, annonce
     o = RGBMatrixOptions()
     o.rows, o.cols = 32, 64
     o.chain_length, o.parallel = CHAINE, PARALLELE
@@ -362,22 +376,39 @@ def boucle_affichage():
     lecteur = Lecteur()
     x = float(w)
     vu = -1
+    xa, va = float(w), -1
     t_prec = time.monotonic()
     while True:
         with verrou:
             e = dict(etat)
             v = version
+            a = dict(annonce) if annonce else None
+            if a and a["fin"] is not None and time.monotonic() > a["fin"]:
+                annonce, a = None, None
+            n_annonce = version_annonce
         maintenant = time.monotonic()
         if v != vu:                     # réglage changé : on repart du bord droit / du début
             x, vu = float(w), v
             lecteur.ident = None
+        if n_annonce != va:
+            xa, va = float(w), n_annonce
         dt, t_prec = maintenant - t_prec, maintenant
 
-        matrice.brightness = e["luminosite"]
-        toile.brightness = e["luminosite"]
+        matrice.brightness = max(e["luminosite"], 30) if a else e["luminosite"]
+        toile.brightness = matrice.brightness
         toile.Clear()
         pause = 0.1
-        if e["allume"] and e["mode"] == "media":
+        if a:                           # message système (Wi-Fi), même barre éteinte
+            p = police("9x18B.bdf")
+            info = POLICES["9x18B.bdf"]
+            r, g, b = (int(a["couleur"][i:i + 2], 16) for i in (1, 3, 5))
+            y = (h - info["hauteur"]) // 2 + info["ascent"]
+            lg = graphics.DrawText(toile, p, int(xa), y, graphics.Color(r, g, b), a["texte"])
+            xa -= 40 * dt
+            if xa + lg < 0:
+                xa = float(w)
+            pause = 0
+        elif e["allume"] and e["mode"] == "media":
             img, pause = lecteur.image(e["media"], w, h, maintenant)
             if img is not None:
                 toile.SetImage(img)
@@ -423,8 +454,36 @@ class Requete(BaseHTTPRequestHandler):
         self._json(code, {"erreur": message})
 
     # -------- GET
+    def _portail_captif(self):
+        """En mode configuration, toute adresse inconnue renvoie vers la page de la barre
+        (c'est ce qui fait apparaître la page toute seule sur le téléphone)."""
+        if not wifi.en_config:
+            return False
+        hote = (self.headers.get("Host") or "").split(":")[0].lower()
+        if hote in (wifi.ADRESSE_AP, wifi.nom_hote(), wifi.nom_hote() + ".local", "localhost", "127.0.0.1"):
+            return False
+        self.send_response(302)
+        self.send_header("Location", f"http://{wifi.ADRESSE_AP}/")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+        return True
+
+    def _lire_json(self):
+        n = int(self.headers.get("Content-Length", 0))
+        recu = json.loads(self.rfile.read(min(n, 10000)) or b"{}")
+        if not isinstance(recu, dict):
+            raise ValueError
+        return recu
+
     def do_GET(self):
+        if self._portail_captif():
+            return
         chemin = urlparse(self.path).path
+        if chemin == "/api/wifi":
+            return self._json(200, {**wifi.etat(), "en_config": wifi.en_config,
+                                    "enregistres": wifi.reseaux_enregistres()})
+        if chemin == "/api/wifi/scan":
+            return self._json(200, wifi.scanner())
         if chemin in ("/", "/index.html"):
             return self._repondre(200, PAGE, "text/html; charset=utf-8")
         if chemin == "/api/etat":
@@ -450,7 +509,40 @@ class Requete(BaseHTTPRequestHandler):
             return self._changer_etat()
         if url.path == "/api/medias":
             return self._televerser(parse_qs(url.query))
+        if url.path.startswith("/api/wifi/"):
+            return self._wifi(url.path[len("/api/wifi/"):])
         self._erreur(404, "introuvable")
+
+    def _wifi(self, action):
+        try:
+            recu = self._lire_json()
+            if action == "connecter":
+                ssid = str(recu.get("ssid", ""))
+                mdp = str(recu.get("mot_de_passe", ""))
+                maintenant = bool(recu.get("maintenant", True))
+                wifi.valider(ssid, mdp)
+                if wifi.verrou_operation.locked():
+                    return self._erreur(409, "une opération Wi-Fi est déjà en cours")
+                threading.Thread(target=self._sans_erreur, args=(wifi.changer_reseau, ssid, mdp, maintenant),
+                                 daemon=True).start()
+                return self._json(202, {"ok": True, "bascule": maintenant})
+            if action == "oublier":
+                wifi.oublier(str(recu.get("profil", "")))
+                return self._json(200, {"ok": True})
+            if action == "config":
+                threading.Thread(target=self._sans_erreur, args=(wifi.passer_en_config,), daemon=True).start()
+                return self._json(202, {"ok": True})
+            return self._erreur(404, "introuvable")
+        except (ValueError, RuntimeError, TypeError) as ex:
+            return self._erreur(400, str(ex) or "requête invalide")
+
+    @staticmethod
+    def _sans_erreur(fonction, *args):
+        try:
+            fonction(*args)
+        except Exception as ex:          # noqa: BLE001
+            print("Wi-Fi :", ex, flush=True)
+            annoncer(f"Wi-Fi : {ex}", "#ff3c28", 20)
 
     def _changer_etat(self):
         global etat, version
@@ -532,6 +624,8 @@ def main():
     charger_etat()
     threading.Thread(target=boucle_affichage, daemon=True).start()
     threading.Thread(target=boucle_conversion, daemon=True).start()
+    if os.environ.get("BARRE_WIFI", "1") == "1" and shutil.which("nmcli"):
+        threading.Thread(target=wifi.boucle, args=(annoncer,), daemon=True).start()
     for meta in lister_medias():        # conversions interrompues par un arrêt
         if meta.get("statut") in ("attente", "conversion"):
             file_conversion.put(meta["id"])

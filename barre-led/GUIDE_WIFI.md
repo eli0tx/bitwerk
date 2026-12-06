@@ -37,7 +37,25 @@ ci-dessous, de la plus simple à la plus technique.
 
 ## 3. Méthodes
 
-### A. Le propriétaire ajoute le Wi-Fi à l'avance (le plus simple)
+### 0. Depuis le téléphone, sans rien installer (méthode normale)
+
+Si le programme de la barre est à jour (fichier `wifi.py` présent dans `~/barre-led/`) :
+
+1. Brancher la barre et attendre environ **1 minute 30**. Ne trouvant aucun Wi-Fi connu, elle fait
+   défiler en orange : « Wi-Fi à configurer : connecte-toi au réseau **BarreLED-XXXX** puis ouvre
+   http://10.42.0.1 ».
+2. Sur le téléphone : Réglages → Wi-Fi → choisir **BarreLED-XXXX** (réseau ouvert, sans mot de passe).
+   La page de la barre s'ouvre toute seule ; sinon, ouvrir `http://10.42.0.1` dans le navigateur.
+3. Onglet **Wi-Fi** : toucher le Wi-Fi de la maison dans la liste, taper son mot de passe,
+   **Connecter**, confirmer.
+4. La barre affiche en vert « Connecté à … : http://pizero.local ou http://192.168.x.x ».
+   Remettre le téléphone sur le Wi-Fi de la maison et ouvrir cette adresse.
+   En rouge « Échec … (mot de passe ?) » : la barre repasse en mode configuration, recommencer.
+
+Si le réseau de la maison n'apparaît pas dans la liste : il est sans doute en 5 GHz (voir 1).
+Les méthodes ci-dessous ne servent que si celle-ci n'est pas disponible.
+
+### A. Le propriétaire ajoute le Wi-Fi à l'avance
 
 Avant de donner la barre, le propriétaire, connecté en SSH chez lui, tape :
 

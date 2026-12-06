@@ -1,7 +1,7 @@
 [Unit]
 Description=Barre LED (affichage + télécommande web)
-After=network-online.target
-Wants=network-online.target
+After=NetworkManager.service
+Wants=NetworkManager.service
 
 [Service]
 # Adapter le chemin si le dossier n'est pas dans /home/<utilisateur>/barre-led
