@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Barre LED — installation sur un Pi Zero 2 W</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+  :root { --encre:#1b1d21; --doux:#5c6570; --ligne:#d9dde2; --accent:#d8352a; --fond:#f5f6f8; --ok:#1f8a4c; --attention:#b86e00; }
+  * { box-sizing: border-box; }
+  body { font: 10.5pt/1.5 "Helvetica Neue", Helvetica, Arial, sans-serif; color: var(--encre); margin: 0; }
+  h1 { font-size: 22pt; margin: 0 0 2mm; letter-spacing: -0.3px; }
+  .sous-titre { color: var(--doux); font-size: 11pt; margin: 0 0 6mm; }
+  h2 { break-after: avoid; page-break-after: avoid; font-size: 13.5pt; margin: 7mm 0 2.5mm; display: flex; align-items: center; gap: 3mm; break-after: avoid; }
+  h2 .num { display: inline-flex; width: 7.5mm; height: 7.5mm; border-radius: 50%; background: var(--accent);
+            color: #fff; font-size: 11pt; align-items: center; justify-content: center; flex: none; }
+  h3 { font-size: 11pt; margin: 4mm 0 1.5mm; break-after: avoid; }
+  p { margin: 0 0 2.5mm; }
+  ul, ol { margin: 0 0 2.5mm; padding-left: 6mm; }
+  li { margin-bottom: 1mm; }
+  pre { background: #1f2329; color: #f1f3f5; border-radius: 2.5mm; padding: 3mm 4mm; margin: 1.5mm 0 3mm;
+        font: 9.5pt/1.45 "SF Mono", Menlo, Consolas, monospace; white-space: pre-wrap; break-inside: avoid; }
+  code { font: 9.5pt "SF Mono", Menlo, Consolas, monospace; background: var(--fond); padding: 0.3mm 1.2mm; border-radius: 1mm; }
+  pre code { background: none; padding: 0; color: inherit; }
+  .repere { color: #ffd479; font-weight: 600; }
+  .encadre { border: 0.3mm solid var(--ligne); border-left: 1.2mm solid var(--accent); background: var(--fond);
+             border-radius: 2mm; padding: 3mm 4mm; margin: 2mm 0 3mm; break-inside: avoid; }
+  .encadre.ok { border-left-color: var(--ok); }
+  .encadre.attention { border-left-color: var(--attention); }
+  .encadre p:last-child, .encadre ul:last-child { margin-bottom: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 2mm 0 3mm; font-size: 9.8pt; break-inside: avoid; }
+  th, td { text-align: left; vertical-align: top; padding: 2mm 2.5mm; border-bottom: 0.3mm solid var(--ligne); }
+  th { background: var(--fond); font-weight: 600; }
+  .petit { font-size: 9pt; color: var(--doux); }
+  .saut { break-before: page; }
+  .resume { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3mm; margin: 0 0 4mm; }
+  .resume div { border: 0.3mm solid var(--ligne); border-radius: 2mm; padding: 2.5mm 3mm; font-size: 9.5pt; }
+  .resume b { display: block; color: var(--accent); font-size: 9pt; margin-bottom: 0.5mm; }
+  footer { margin-top: 8mm; color: var(--doux); font-size: 8.5pt; border-top: 0.3mm solid var(--ligne); padding-top: 2mm; }
+</style>
+</head>
+<body>
+
+<h1>Barre LED — installation</h1>
+<p class="sous-titre">Réinstaller tout le logiciel sur un Raspberry Pi Zero 2 W déjà connecté à un Wi-Fi, depuis un Mac.</p>
+
+<div class="resume">
+  <div><b>1 · Trouver le Pi</b>se connecter en SSH</div>
+  <div><b>2 · Vérifier</b>version du système</div>
+  <div><b>3 · Copier</b>le dossier « barre »</div>
+  <div><b>4 · Installer</b>une commande, 30–60 min</div>
+</div>
+
+<div class="encadre">
+  <p><b>Il vous faut :</b></p>
+  <ul>
+    <li>le Raspberry Pi Zero 2 W allumé et connecté au Wi-Fi (avec Raspberry Pi OS) ;</li>
+    <li>un Mac connecté au <b>même Wi-Fi</b> ;</li>
+    <li>le fichier <code>carte-sd.zip</code> (dossier <code>barre</code> : script d'installation + logiciel) ;</li>
+    <li>le nom d'utilisateur et le mot de passe du Pi.</li>
+  </ul>
+  <p class="petit">Les panneaux LED n'ont pas besoin d'être branchés pendant l'installation.</p>
+</div>
+
+<div class="encadre attention">
+  <p><b>Dans les commandes, remplacez :</b></p>
+  <ul>
+    <li><code>UTILISATEUR</code> par le nom d'utilisateur du Pi (celui choisi dans Raspberry Pi Imager) ;</li>
+    <li><code>NOM</code> par le nom du Pi sur le réseau (son « nom d'hôte », par exemple <code>pizero</code>).
+      Si vous ne le connaissez pas, utilisez son <b>adresse IP</b> à la place de <code>NOM.local</code> (voir étape 1).</li>
+  </ul>
+</div>
+
+<h2><span class="num">1</span>Se connecter au Pi</h2>
+<p>Ouvrez l'application <b>Terminal</b> du Mac (Applications → Utilitaires) et tapez :</p>
+<pre><code>ssh <span class="repere">UTILISATEUR</span>@<span class="repere">NOM</span>.local</code></pre>
+<ul>
+  <li>À la première connexion, répondez <code>yes</code>, puis tapez le mot de passe du Pi
+    (rien ne s'affiche pendant la frappe, c'est normal).</li>
+  <li>Vous êtes connecté quand l'invite devient <code>UTILISATEUR@NOM:~ $</code>.</li>
+</ul>
+<h3>Si le Pi est introuvable</h3>
+<ul>
+  <li>Cherchez son <b>adresse IP</b> dans l'interface de la box (liste des appareils connectés) ou avec l'application
+    <b>Fing</b> sur téléphone, puis : <code>ssh UTILISATEUR@192.168.x.x</code>.</li>
+  <li>Message « <i>REMOTE HOST IDENTIFICATION HAS CHANGED</i> » : le Mac se souvient d'un ancien Pi du même nom.
+    Effacez cette empreinte, puis recommencez :</li>
+</ul>
+<pre><code>ssh-keygen -R <span class="repere">NOM</span>.local</code></pre>
+
+<section style="break-inside: avoid"><h2><span class="num">2</span>Vérifier le système</h2>
+<p>Une fois connecté au Pi :</p>
+<pre><code>grep VERSION_CODENAME /etc/os-release
+cat /proc/device-tree/model; echo</code></pre>
+<table>
+  <tr><th>Résultat</th><th>Que faire</th></tr>
+  <tr><td><code>trixie</code> ou <code>bookworm</code></td><td>Parfait, continuez.</td></tr>
+  <tr><td><code>bullseye</code> ou plus ancien</td><td>Système trop ancien : réinstaller Raspberry Pi OS Lite (64-bit) avec Raspberry Pi Imager.</td></tr>
+  <tr><td>Modèle « Raspberry Pi Zero 2 W »</td><td>Parfait.</td></tr>
+</table>
+<p>Tapez <code>exit</code> pour revenir au Mac.</p></section>
+
+<h2><span class="num">3</span>Copier le dossier « barre » sur le Pi</h2>
+<p>Sur le Mac, double-cliquez sur <code>carte-sd.zip</code> dans Téléchargements : un dossier <code>barre</code> apparaît. Puis, dans le Terminal :</p>
+<pre><code>scp -r ~/Downloads/barre <span class="repere">UTILISATEUR</span>@<span class="repere">NOM</span>.local:~/</code></pre>
+<div class="encadre ok">
+  <p><b>Facultatif — vos photos, vidéos et réglages :</b> si vous les avez sauvegardés (dossier <code>medias</code> et fichier
+  <code>etat.json</code>), mettez-les dans <code>barre/sauvegarde/</code> <b>avant</b> cette copie : ils seront restaurés automatiquement.</p>
+</div>
+
+<h2><span class="num">4</span>Lancer l'installation</h2>
+<p>Reconnectez-vous au Pi (<code>ssh UTILISATEUR@NOM.local</code>), puis :</p>
+<pre><code>sudo bash ~/barre/installer.sh</code></pre>
+<ul>
+  <li>Durée : <b>30 à 60 minutes</b> (la bibliothèque d'affichage se compile). De longs moments sans rien afficher sont normaux.</li>
+  <li>Le Pi <b>redémarre tout seul</b> à la fin, ce qui coupe la connexion SSH.</li>
+  <li>Si la connexion SSH coupe avant (veille du Mac…), l'installation continue. Pour la suivre, reconnectez-vous puis :</li>
+</ul>
+<pre><code>tail -f /var/log/barre-installation.log</code></pre>
+<p class="petit">Le script peut être relancé sans risque en cas d'interruption ou d'erreur.</p>
+
+<h3>Ce que fait le script</h3>
+<ul>
+  <li>Installe les paquets nécessaires (outils de compilation, ffmpeg, mode configuration Wi-Fi…).</li>
+  <li>Règle le Pi pour l'affichage : coupe la sortie son, réserve un cœur du processeur, désactive la veille du Wi-Fi.</li>
+  <li>Compile et installe la bibliothèque d'affichage <code>rpi-rgb-led-matrix</code>.</li>
+  <li>Copie le logiciel dans <code>~/barre-led</code> et le lance automatiquement à chaque démarrage.</li>
+</ul>
+
+<h2><span class="num">5</span>Utiliser la barre</h2>
+<ul>
+  <li>Après le redémarrage, les panneaux affichent « <b>Connecté à … : http://NOM.local ou http://192.168.x.x</b> ».</li>
+  <li>Sur un téléphone connecté au <b>même Wi-Fi</b>, ouvrez cette adresse dans le navigateur (avec <code>http://</code> devant).</li>
+  <li>iPhone : <b>Partager → Sur l'écran d'accueil</b> pour en faire une application. Onglets : Texte, Médias, Wi-Fi.</li>
+</ul>
+
+<div class="encadre ok">
+  <p><b>Changer de Wi-Fi plus tard, sans ordinateur :</b> si la barre ne trouve aucun Wi-Fi connu, elle crée au bout
+  d'environ 1 min 30 son propre réseau <b>BarreLED-XXXX</b> et l'affiche sur les panneaux. Connectez le téléphone à ce réseau :
+  la page s'ouvre toute seule (sinon <code>http://10.42.0.1</code>). Choisissez le Wi-Fi, tapez le mot de passe, c'est fait.
+  On peut aussi le faire depuis l'onglet <b>Wi-Fi</b> de la télécommande.</p>
+</div>
+
+<h2><span class="num">6</span>Réglages facultatifs</h2>
+<h3>Retrouver l'adresse <code>http://pizero.local</code></h3>
+<pre><code>sudo raspi-config nonint do_hostname pizero
+sudo reboot</code></pre>
+<h3>Scintillement, nombre de panneaux</h3>
+<p>Ouvrez le réglage du service, ajoutez les lignes voulues sous les autres lignes <code>Environment=</code>, enregistrez (Ctrl+O, Entrée, Ctrl+X) :</p>
+<pre><code>sudo systemctl edit --full barre-led</code></pre>
+<table>
+  <tr><th>Ligne à ajouter</th><th>Effet</th></tr>
+  <tr><td><code>Environment=BARRE_CHAINE=4</code></td><td>4 panneaux au lieu de 2</td></tr>
+  <tr><td><code>Environment=BARRE_PWM_BITS=8</code></td><td>rafraîchissement plus rapide (moins de scintillement)</td></tr>
+  <tr><td><code>Environment=BARRE_LIMITE_HZ=200</code></td><td>rafraîchissement régulier</td></tr>
+  <tr><td><code>Environment=BARRE_RALENTI=3</code></td><td>si des pixels parasites apparaissent</td></tr>
+</table>
+<section style="break-inside: avoid"><p>Puis appliquez :</p>
+<pre><code>sudo systemctl daemon-reload
+sudo systemctl restart barre-led</code></pre></section>
+
+<h2><span class="num">7</span>En cas de problème</h2>
+<table>
+  <tr><th>Problème</th><th>Vérification</th></tr>
+  <tr><td>Rien ne s'affiche sur les panneaux</td>
+      <td><code>sudo systemctl status barre-led</code> doit indiquer « active (running) ».
+          Sinon : <code>journalctl -u barre-led -n 30</code> pour voir l'erreur.</td></tr>
+  <tr><td>L'installation s'est arrêtée</td>
+      <td><code>tail -n 40 /var/log/barre-installation.log</code>, puis relancer <code>sudo bash ~/barre/installer.sh</code>.</td></tr>
+  <tr><td>« Pas d'accès à Internet »</td><td>Le Pi n'atteint pas Internet : vérifier son Wi-Fi (2,4 GHz uniquement).</td></tr>
+  <tr><td>Image bruitée ou couleurs inversées</td><td>Voir étape 6 (<code>BARRE_RALENTI=3</code>) ; vérifier que la nappe est sur l'entrée <b>JIN</b> du panneau.</td></tr>
+  <tr><td>Le Pi redémarre ou plante</td><td><code>vcgencmd get_throttled</code> doit donner <code>0x0</code> ; sinon l'alimentation est insuffisante.</td></tr>
+</table>
+
+<div class="encadre attention">
+  <p><b>Sécurité :</b> l'alimentation des panneaux est branchée sur le 230 V — ne pas toucher son bornier quand elle est sous tension.
+  Ne pas brancher ou débrancher les nappes ou la carte HUB75 quand tout est allumé. Pour éteindre proprement :
+  <code>sudo poweroff</code>, attendre 20 secondes, puis couper le courant.</p>
+</div>
+
+<footer>Barre LED HUB75 · Raspberry Pi Zero 2 W · logiciel et fichiers 3D dans le dépôt du projet (dossier <code>barre-led/</code>).</footer>
+</body>
+</html>
