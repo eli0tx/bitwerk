@@ -632,7 +632,16 @@ def main():
     nom = socket.gethostname().lower()
     suffixe = "" if PORT == 80 else f":{PORT}"
     print(f"Télécommande : http://{nom}.local{suffixe}", flush=True)
-    ThreadingHTTPServer(("0.0.0.0", PORT), Requete).serve_forever()
+    serveur = ThreadingHTTPServer(("0.0.0.0", PORT), Requete)
+    if PORT != 80:
+        # répond aussi sur le port 80 : adresse sans « :port » et portail captif du mode configuration Wi-Fi
+        try:
+            threading.Thread(target=ThreadingHTTPServer(("0.0.0.0", 80), Requete).serve_forever,
+                             daemon=True).start()
+            print(f"Télécommande : http://{nom}.local", flush=True)
+        except OSError as ex:
+            print("port 80 indisponible :", ex, flush=True)
+    serveur.serve_forever()
 
 
 if __name__ == "__main__":

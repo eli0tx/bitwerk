@@ -4,6 +4,7 @@
 # À copier, avec le dossier « logiciel », dans un dossier « barre » de la partition « bootfs »
 # de la carte (visible depuis un Mac ou un PC). Puis, sur le Pi, une seule fois :
 #     sudo bash /boot/firmware/barre/installer.sh
+# (option : sudo BARRE_PORT=5000 bash … pour la télécommande sur le port 5000, en plus du 80)
 # Durée : 30 à 60 min sur un Zero 2 W (compilation de la bibliothèque). Le Pi redémarre à la fin.
 # Journal : /var/log/barre-installation.log — le script peut être relancé sans risque.
 set -euo pipefail
@@ -71,10 +72,15 @@ fi
 
 echo "--- 6/6 Démarrage automatique"
 sed "s#/home/UTILISATEUR#$MAISON#" "$ICI/logiciel/barre-led.service" > /etc/systemd/system/barre-led.service
+# port de la télécommande (facultatif) : sudo BARRE_PORT=5000 bash installer.sh
+if [ -n "${BARRE_PORT:-}" ]; then
+    sed -i "/^Environment=BARRE_PARALLELE/a Environment=BARRE_PORT=${BARRE_PORT}" /etc/systemd/system/barre-led.service
+    echo "Télécommande sur le port $BARRE_PORT (et 80)"
+fi
 systemctl daemon-reload
 systemctl enable barre-led
 
 echo "=== Installation terminée — redémarrage dans 10 s ==="
-echo "Ensuite : http://$(hostname).local depuis un téléphone sur le même Wi-Fi."
+echo "Ensuite : http://$(hostname).local${BARRE_PORT:+:$BARRE_PORT} depuis un téléphone sur le même Wi-Fi."
 sleep 10
 reboot
