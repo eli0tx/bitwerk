@@ -47,6 +47,14 @@ PWM_DITHER = int(os.environ.get("BARRE_PWM_DITHER", 0))        # 0–2
 LIMITE_HZ = int(os.environ.get("BARRE_LIMITE_HZ", 0))          # 0 = pas de plafond
 AFFICHE_HZ = os.environ.get("BARRE_AFFICHE_HZ", "0") == "1"    # affiche la fréquence dans le journal
 PORT = int(os.environ.get("BARRE_PORT", 80))
+# Modèle de panneau (si l'image est découpée, décalée ou à moitié allumée) — voir README
+RANGEES = int(os.environ.get("BARRE_RANGEES", 32))             # lignes d'un panneau
+COLONNES = int(os.environ.get("BARRE_COLONNES", 64))           # colonnes d'un panneau
+MULTIPLEXAGE = int(os.environ.get("BARRE_MULTIPLEXAGE", 0))    # 0 = direct ; 1 à 18 selon le panneau
+ADRESSAGE = int(os.environ.get("BARRE_ADRESSAGE", 0))          # type d'adressage des lignes (0 à 5)
+BALAYAGE = int(os.environ.get("BARRE_BALAYAGE", 0))            # 0 = progressif, 1 = entrelacé
+ORDRE_RVB = os.environ.get("BARRE_RVB", "RGB")                 # ordre des couleurs (RGB, RBG, BGR…)
+MAPPER = os.environ.get("BARRE_MAPPER", "")                    # ex. « Rotate:180 », « U-mapper »
 
 ICI = os.path.dirname(os.path.abspath(__file__))
 FICHIER_ETAT = os.path.join(ICI, "etat.json")
@@ -348,7 +356,13 @@ class Lecteur:
 def boucle_affichage():
     global taille_toile, annonce
     o = RGBMatrixOptions()
-    o.rows, o.cols = 32, 64
+    o.rows, o.cols = RANGEES, COLONNES
+    o.multiplexing = MULTIPLEXAGE
+    o.row_address_type = ADRESSAGE
+    o.scan_mode = BALAYAGE
+    o.led_rgb_sequence = ORDRE_RVB
+    if MAPPER:
+        o.pixel_mapper_config = MAPPER
     o.chain_length, o.parallel = CHAINE, PARALLELE
     o.hardware_mapping = MAPPING
     o.gpio_slowdown = RALENTI_GPIO

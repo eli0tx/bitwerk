@@ -75,3 +75,20 @@ Vérifier aussi : `cat /proc/cmdline` doit contenir `isolcpus=3`, et `vcgencmd g
 
 Variables : `BARRE_WIFI=0` (désactive), `BARRE_WIFI_DELAI` (60 s), `BARRE_WIFI_RETOUR` (180 s),
 `BARRE_WIFI_IF` (wlan0). Le Wi-Fi du Pi Zero 2 W est en 2,4 GHz uniquement.
+
+## Panneaux différents (image découpée, décalée, à moitié allumée)
+
+| Variable | Défaut | Quand l'utiliser |
+|---|---|---|
+| `BARRE_CHAINE` | 2 | nombre de panneaux à la suite (4 pour la barre complète) |
+| `BARRE_PARALLELE` | 1 | 2 ou 3 si des panneaux sont branchés sur Port 2 / Port 3 de la carte |
+| `BARRE_MULTIPLEXAGE` | 0 | panneaux 1/8 scan ou « outdoor » : essayer 1 à 18 |
+| `BARRE_ADRESSAGE` | 0 | lignes mélangées : essayer 1 à 5 |
+| `BARRE_BALAYAGE` | 0 | 1 = entrelacé |
+| `BARRE_RANGEES` / `BARRE_COLONNES` | 32 / 64 | taille d'un panneau |
+| `BARRE_RVB` | RGB | couleurs inversées : RBG, BGR, GRB… |
+| `BARRE_MAPPER` | — | rotation / disposition : `Rotate:180`, `U-mapper`… |
+
+Trouver les bons réglages avec la démo (barre arrêtée : `sudo systemctl stop barre-led`) :
+`sudo ~/rpi-rgb-led-matrix/examples-api-use/demo -D0 --led-rows=32 --led-cols=64 --led-chain=4 --led-gpio-mapping=regular --led-multiplexing=1`
+puis reporter la valeur dans le service.
