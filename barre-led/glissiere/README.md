@@ -65,3 +65,43 @@ Dans `glissiere.scad`, si besoin :
 - Rails : couchés sur leur face extérieure (gorge vers le haut), comme dans le STL.
 - Chariots : plateau sur le plateau d'impression.
 - PETG, couche 0,28, 3 périmètres, remplissage 15 %, supports désactivés.
+
+## Blocage des chariots par came (v3)
+
+Le cran des clips ne suffisait pas à immobiliser les chariots. Chaque chariot (Pi, alim, mural, appui)
+porte maintenant, côté rail du haut, un **pion** sur lequel s'enclipse une **came** (`levier_came.stl`,
+1 par chariot) : un disque excentré de 14 mm avec une ailette.
+
+- Chariot posé et clipsé, tourner la came d'un **demi-tour** : la pointe de l'ailette vers le rail = serré.
+  Le disque pousse contre le nez du rebord du rail et coince le chariot entre les deux rails.
+- Pointe vers l'intérieur = desserré (1,7 mm de jeu) : le chariot glisse.
+- Trop dur à serrer → `came_serrage` 0,15 ; ne tient pas assez → 0,5 (dans `glissiere.scad`).
+- Les chariots déjà imprimés n'ont pas le pion : réimprimer ceux qu'on veut bloquer.
+
+![Came](apercu_came.png)
+
+## Disposition 2 × 2 (2 lignes de 2 panneaux, 640 × 320 mm)
+
+![2 × 2](apercu_2x2.png)
+
+- **Rails extérieurs** (haut de la ligne du haut, bas de la ligne du bas) : les rails standard,
+  exactement le jeu imprimé pour 2 panneaux (réutilisé tel quel).
+- **Jonction horizontale** : un **rail double** (deux profils dos à dos, 31 mm de large), vissé dans les
+  inserts des deux lignes (Y = +10 et −10) : il porte les chariots des deux lignes et relie les lignes entre elles.
+- Les chariots sont les mêmes (même écart entre les rails d'une ligne).
+
+| Pièce | Quantité |
+|---|---|
+| `rail_jonction`, `rail_milieu`, `rail_bout` | 2 / 4 / 4 (déjà imprimés pour 2 panneaux) |
+| `rail_double_jonction` (200 mm) | 1 |
+| `rail_double_milieu` (120 mm) | 2 |
+| `rail_double_bout` (100 mm) | 2 |
+| `cle` | 8 + **8** (2 par raccord du rail double) |
+| Vis M3 × 8 | 12 + **12** pour le rail double |
+
+Les rails doubles s'impriment **debout, tels quels** (base sur le plateau) : seuls les rebords font un
+petit porte-à-faux de 3 mm au-dessus des gorges, qui passe sans support en PETG (ventilation 50 %).
+
+Logiciel pour cette disposition : ligne du haut sur le **Port 1**, ligne du bas sur le **Port 2**
+(panneaux tous à l'endroit) → dans le service `BARRE_CHAINE=2` et `BARRE_PARALLELE=2`, sans mapper ;
+la toile fait alors 128 × 64 px (texte centré et médias convertis automatiquement à cette taille).

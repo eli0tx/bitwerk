@@ -64,6 +64,18 @@ jeu_nez    = 0.15;            // jeu entre les butées rigides et le nez du rebo
                               // si le chariot ne rentre pas entre les rails : 0,25 ou 0,3
 bosse      = 0.75;            // cran en V du crochet (même forme que les encoches du rail, 0,8)
 
+/* ---------- Came de blocage des chariots ---------- */
+// Disque excentré tourné à la main sur un pion du plateau : un demi-tour le serre contre le
+// nez du rebord du rail du haut et coince le chariot entre les deux rails (blocage par friction).
+came = true;
+came_r = 7;                   // rayon du disque
+came_e = 1;                   // excentration (course de 2 mm)
+came_serrage = 0.3;           // écrasement contre le nez du rebord une fois serrée
+came_ep = 3;                  // épaisseur du disque
+came_ailette_h = 6;           // ailette de préhension
+came_pion_d = 5;              // pion sur le plateau
+came_pion_jeu = 0.4;
+
 /* ---------- Raspberry Pi Zero 2 W ---------- */
 pi_x = 65; pi_y = 30; pi_ex = 58; pi_ey = 23;
 plot_d = 6; plot_h = 5; pcb_ep = 1.4; pion_d = 2.4;
@@ -105,7 +117,7 @@ module profil_rail() {
     ]);
 }
 
-module rail(longueur, vis, cles = [true, true]) {
+module rail(longueur, vis, cles = [true, true], allege_dessus = false) {
     difference() {
         rotate([90, 0, 90]) linear_extrude(longueur) profil_rail();
         // vis M3 + lamage (forme en goutte : axe horizontal à l'impression)
@@ -118,8 +130,8 @@ module rail(longueur, vis, cles = [true, true]) {
             translate([x, gorge_dos - e, z_glisse - e])
                 linear_extrude(gorge_h + 2 * e)
                     polygon([[-cran_prof, 0], [cran_prof, 0], [0, cran_prof]]);
-        // allègement : poches ouvertes vers l'intérieur, entre les zones pleines
-        allegement_rail(longueur, vis);
+        // allègement : poches ouvertes vers l'intérieur (ou par le dessus), entre les zones pleines
+        if (allege_dessus) allegement_dessus(longueur, vis); else allegement_rail(longueur, vis);
         // logements de clavette aux extrémités demandées
         for (i = [0, 1]) if (cles[i])
             translate([i == 0 ? -e : longueur - cle_prof, 0, 0])
@@ -139,6 +151,23 @@ module allegement_rail(longueur, vis) {
                 if (min([for (v = vis) abs(v - x)]) > 9) x];
     for (x = zones)
         translate([x - 2.01, rail_y0 - e, 2.5]) cube([4.02, 73.5 - rail_y0, z_glisse - 5]);
+}
+
+// Poches ouvertes sur le dessus du rail porteur, loin de la gorge (rail double imprimé debout)
+module allegement_dessus(longueur, vis) {
+    zones = [for (x = [14 : 4 : longueur - 14])
+                if (min([for (v = vis) abs(v - x)]) > 9 && (x % 40) >= 4) x];
+    for (x = zones)
+        translate([x - 2.01, 65.8, 3]) cube([4.02, 6, z_glisse]);
+}
+
+// Rail double : deux profils dos à dos, pour la jonction horizontale d'une disposition 2 × 2.
+// Le profil standard (bord à Y = 80) est retourné pour que son bord tombe sur la jonction (Y = 0) ;
+// il est vissé dans les inserts à Y = +10 (ligne du haut) et Y = −10 (ligne du bas).
+// Imprimé debout (tel quel) : seul le rebord fait un petit porte-à-faux de 3 mm.
+module rail_double(longueur, vis) {
+    for (s = [1, -1]) mirror([0, s < 0 ? 1 : 0, 0])
+        translate([0, bord_y, 0]) mirror([0, 1, 0]) rail(longueur, vis, [true, true], true);
 }
 
 module cle() {
@@ -178,7 +207,35 @@ module clip(l) {                                // clip du coin (+X, +Y)
         polygon([[0, 0], [clip_bras_ep, 0], [clip_bras_ep, 7], [-7, 7]]);
 }
 
-module plateau(largeur, fenetres = [], butee_l = 12, cotes = [-1, 1], cotes_y = [-1, 1]) {
+y_pivot = levre_y + came_serrage - (came_r + came_e);   // 66,3
+
+module pion_came() {          // pion fendu à tête conique : le disque s'y enclipse
+    h = came_ep + came_pion_jeu;
+    difference() {
+        union() {
+            cylinder(d = came_pion_d, h = h + e);
+            translate([0, 0, h]) cylinder(d1 = came_pion_d + 0.8, d2 = came_pion_d - 0.6, h = 1.6);
+        }
+        translate([-0.6, -came_pion_d, h - 2]) cube([1.2, 2 * came_pion_d, 4]);
+    }
+}
+
+module levier_came() {        // posé à plat pour l'impression
+    difference() {
+        union() {
+            translate([0, came_e, 0]) cylinder(r = came_r, h = came_ep, $fn = 64);
+            // ailette dans l'axe de l'excentration ; la pointe montre le côté qui serre
+            translate([-1.5, -came_r + came_e + 1.5, came_ep - e])
+                cube([3, 2 * came_r - 3, came_ailette_h + e]);
+            translate([0, came_e + came_r - 1, came_ep - e]) linear_extrude(2 + e)
+                polygon([[-3.5, -4], [3.5, -4], [0, 0]]);
+        }
+        translate([0, 0, -e]) cylinder(d = came_pion_d + came_pion_jeu, h = came_ep + 2 * e);
+        translate([0, 0, came_ep]) cylinder(d = came_pion_d + 1.8, h = came_ailette_h + 1);   // logement de la tête du pion
+    }
+}
+
+module plateau(largeur, fenetres = [], butee_l = 12, cotes = [-1, 1], cotes_y = [-1, 1], avec_came = came) {
     l = largeur / 2;
     x_racine = l - clip_coin - clip_bras_l;
     difference() {
@@ -195,8 +252,10 @@ module plateau(largeur, fenetres = [], butee_l = 12, cotes = [-1, 1], cotes_y = 
     // butées rigides contre le nez des rebords (reprennent le poids) : au milieu,
     // ou au bout sans clip quand les clips ne sont que d'un côté
     xb = len(cotes) == 2 ? -butee_l / 2 : (cotes[0] > 0 ? -l + 3 : l - 3 - butee_l);
-    for (sy = cotes_y) mirror([0, sy < 0 ? 1 : 0, 0])
+    for (sy = cotes_y) if (!(avec_came && sy > 0)) mirror([0, sy < 0 ? 1 : 0, 0])
         translate([xb, y_bord - 3, plateau_ep - e]) cube([butee_l, 3, rebord_ep + gorge_h - plateau_ep + 0.4]);
+    // came de blocage côté rail du haut (remplace la butée du haut)
+    if (avec_came) translate([0, y_pivot, plateau_ep - e]) pion_came();
 }
 
 // --- Pi
@@ -328,7 +387,13 @@ module piece_rail(nom) {
     if (nom == "rail_milieu")   rail(L_M, [L_M / 2]);
     // bout symétrique : sert aux 4 coins (le 2e lamage et la 2e clavette restent inutilisés)
     if (nom == "rail_bout")     rail(L_B, [8, L_B - 8]);
+    if (nom == "rail_double_jonction") rail_double(L_J, [L_J / 2 - 8, L_J / 2 + 8]);
+    if (nom == "rail_double_milieu")   rail_double(L_M, [L_M / 2]);
+    if (nom == "rail_double_bout")     rail_double(L_B, [8, L_B - 8]);
 }
+
+function commence(t, debut) = len(t) >= len(debut)
+    && [for (i = [0 : len(debut) - 1]) t[i]] == [for (i = [0 : len(debut) - 1]) debut[i]];
 
 // Rail couché sur sa face extérieure (Y = 80) : gorge ouverte vers le haut.
 module pose_rail() {
@@ -366,12 +431,41 @@ module assemblage(n = 2) {
     }
 }
 
+// Disposition 2 × 2 (2 lignes de 2 panneaux, 640 × 320 mm) : rails extérieurs standard,
+// rail double sur la jonction horizontale.
+module assemblage_2x2() {
+    troncons = [[-320, "bout"], [-220, "milieu"], [-100, "jonction"], [100, "milieu"], [220, "bout"]];
+    for (lig = [0, 1], col = [0, 1]) color([0.2, 0.2, 0.22])
+        translate([-320 + col * 320 + 0.5, -160 + lig * 160 + 0.5, -15]) cube([319, 159, 15]);
+    for (t = troncons) {
+        lg = t[1] == "jonction" ? L_J : t[1] == "milieu" ? L_M : L_B;
+        color("SteelBlue") {
+            translate([t[0], 80, 0]) piece_rail(str("rail_", t[1]));                        // haut
+            translate([t[0] + lg, -80, 0]) rotate(180) piece_rail(str("rail_", t[1]));       // bas
+        }
+        color("MediumSeaGreen") translate([t[0], 0, 0]) piece_rail(str("rail_double_", t[1]));
+    }
+    translate([0, 0, z_glisse]) {
+        color("Orange") translate([-160, 80, 0]) chariot_pi();
+        color("ForestGreen") translate([-160 - pi_x / 2, 80 - pi_y / 2, plateau_ep + plot_h]) cube([pi_x, pi_y, pcb_ep]);
+        color("Orange") translate([160, -80, 0]) chariot_alim();
+        color([0.75, 0.75, 0.78]) translate([160 - alim_l / 2, -80 - alim_w / 2, plateau_ep]) cube([alim_l, alim_w, alim_h]);
+        color("Orange") translate([160, 80, 0]) chariot_mural();
+        color("Orange") translate([-160, -80, 0]) chariot_mural();
+        color("Gold") for (c = [[-160, 80], [160, -80], [160, 80], [-160, -80]])
+            translate([c[0], c[1] + y_pivot, plateau_ep]) rotate(180) levier_came();
+    }
+}
+
 // ======================================================================= sortie
 if (piece == "assemblage") assemblage();
+else if (commence(piece, "rail_double")) piece_rail(piece);      // imprimé debout, tel quel
 else if (piece[0] == "r") {
     if (impression) pose_rail() piece_rail(piece); else piece_rail(piece);
 }
 else if (piece == "cle") cle();
+else if (piece == "levier_came") levier_came();
+else if (piece == "assemblage_2x2") assemblage_2x2();
 else if (piece == "chariot_pi") chariot_pi();
 else if (piece == "chariot_alim") chariot_alim();
 else if (piece == "chariot_mural") chariot_mural(true);
